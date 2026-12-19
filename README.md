@@ -3,6 +3,14 @@
 Gets **Superbike World Championship 2001** (EA Sports / Milestone, 2000) running properly on modern Windows PCs.
 It fixes crashes, freezes and broken graphics, and makes the bike shadows sharper.
 
+## Screenshots
+
+![Main menu running full screen on Windows 11](screenshots/main-menu.jpg)
+
+| Bike shadows before the fix (128×128 buffer) | After (512×512 test build; the release uses 1024×1024) |
+|---|---|
+| ![Jagged, blocky bike shadow before the fix](screenshots/shadows-before.webp) | ![Smooth bike shadow after the fix](screenshots/shadows-after.webp) |
+
 ## Install (drag and drop)
 
 1. Download `SB2001-Fix-v1.0.zip` from [Releases](../../releases) and extract it anywhere.
