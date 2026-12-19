@@ -131,7 +131,11 @@ $Patches = @(
     @{ File = "Shiba.dll"; Why = "bike shadows rendered at 1024x1024 instead of 128x128"
        Orig = "c59420f58ed2df5e792d54bdede38f25e99adc7e3a92c504cbd7c90219f7ba7e"
        New  = "1f3a688ca13b3ea437e20d23a64486e4cfef2555ea6e6521f1d2f4b803105c77"
-       Edits = @( @{ Off = 0xBB6C; Old = "8000"; New = "0004" } ) }
+       Edits = @( @{ Off = 0xBB6C; Old = "8000"; New = "0004" } ) },
+    @{ File = "Ichima.dll"; Why = "full bike shadows drawn out to distance 1600 instead of 400 (less pop-in)"
+       Orig = "a2ff21925c4990af3708cc5652842b5af293cc815c2fe8547f841ca7ad2f3035"
+       New  = "6200542439a140a7315b06bedc1b7be091cf7a14e6e29ff8ddd12d755c0c3267"
+       Edits = @( @{ Off = 0x1B5F5; Old = "0000c843"; New = "0000c844" } ) }
 )
 
 $exeProblem = $false
@@ -244,12 +248,78 @@ if ((Test-Path -LiteralPath $confDst) -and (Get-Sha $confDst) -eq (Get-Sha $conf
 else {
     if (Test-Path -LiteralPath $confDst) { Backup-Once "dgVoodoo.conf" } else { Note-Created "dgVoodoo.conf" }
     Copy-Item -LiteralPath $confSrc -Destination $confDst -Force
-    Ok "full screen (keeps 4:3), 16x filtering, 8x anti-aliasing, no dithering"
+    Ok "full screen (keeps 4:3), 16x filtering, 8x anti-aliasing, no dithering, fast video memory access"
 }
 
-# ---------------------------------------------------------------- 6. compatibility flags
+# ---------------------------------------------------------------- 6. bike detail distances
+# Gfx\Bikes\moto.mix holds details.swi, a small text table of the distances at which bikes
+# switch to simpler models. Every afBikeSw distance is multiplied by 4 inside the player's own
+# archive; the result is checked against a known checksum before anything is written.
 Say ""
-Say "6. Windows compatibility settings"
+Say "6. Bike detail distances (less model pop-in)"
+$MotoRel  = "Gfx\Bikes\moto.mix"
+$MotoOrig = "7bbc2b1bc18e32dc8a071289e45e589c54c84c1955d3362977a7cdbeda50cde7"
+$MotoNew  = "2b35825c5800b72c67f1cded2c428192f0b0269774da28ae44835f5ec29fb0b4"
+$motoPath = Join-Path $Game $MotoRel
+if (-not (Test-Path -LiteralPath $motoPath)) { Warn "$MotoRel not found - skipped" }
+else {
+    $msha = Get-Sha $motoPath
+    if ($msha -eq $MotoNew) { Skip "moto.mix already updated" }
+    elseif ($msha -ne $MotoOrig) { Warn "moto.mix is a version this fix does not recognise - left unchanged" }
+    else {
+        $d = [IO.File]::ReadAllBytes($motoPath)
+        $tocSize  = [BitConverter]::ToUInt32($d, $d.Length - 8)
+        $tocStart = $d.Length - 8 - $tocSize
+        $entry = -1
+        for ($e = $tocStart; $e -lt $d.Length - 8; $e += 0x90) {
+            $sb = New-Object System.Text.StringBuilder
+            for ($i = 0; $i -lt 0x80; $i++) { $ch = $d[$e + $i] -bxor 0x3A; if ($ch -eq 0) { break }; [void]$sb.Append([char]$ch) }
+            if ($sb.ToString() -eq "details.swi") { $entry = $e; break }
+        }
+        if ($entry -lt 0) { Warn "details.swi not found in moto.mix - left unchanged" }
+        else {
+            $off  = [BitConverter]::ToUInt32($d, $entry + 0x80)
+            $size = [BitConverter]::ToUInt32($d, $entry + 0x84)   # stored size, as in the tested build
+            $latin1 = [Text.Encoding]::GetEncoding(28591)
+            $inv = [Globalization.CultureInfo]::InvariantCulture
+            $lines = $latin1.GetString($d, $off, $size) -split "`n"
+            $inBike = $false
+            for ($i = 0; $i -lt $lines.Length; $i++) {
+                $l = $lines[$i]
+                if ($l.StartsWith("afBikeSw")) { $inBike = $true } elseif (-not $l.StartsWith("`t")) { $inBike = $false }
+                if ($inBike -and $l -match "^(afBikeSw)?\t([0-9.]+)(\r?)$") {
+                    $v = [double]::Parse($Matches[2], $inv)
+                    if ($v -gt 0) { $lines[$i] = $Matches[1] + "`t" + ($v * 4).ToString("F6", $inv) + $Matches[3] }
+                }
+            }
+            $newData = $latin1.GetBytes($lines -join "`n")
+            $ms = New-Object IO.MemoryStream
+            $ms.Write($d, 0, $tocStart)
+            $ms.Write($newData, 0, $newData.Length)
+            $ms.Write([byte[]](0x20, 0x09, 0x0A), 0, 3)
+            $toc = New-Object byte[] ($d.Length - $tocStart)
+            [Array]::Copy($d, $tocStart, $toc, 0, $toc.Length)
+            $rel = $entry - $tocStart
+            [Array]::Copy([BitConverter]::GetBytes([uint32]$tocStart), 0, $toc, $rel + 0x80, 4)
+            [Array]::Copy([BitConverter]::GetBytes([uint32]($newData.Length + 3)), 0, $toc, $rel + 0x84, 4)
+            [Array]::Copy([BitConverter]::GetBytes([uint32]$newData.Length), 0, $toc, $rel + 0x88, 4)
+            [Array]::Copy([BitConverter]::GetBytes([uint32]0), 0, $toc, $rel + 0x8C, 4)
+            $ms.Write($toc, 0, $toc.Length)
+            $tmp = "$motoPath.win11fix.tmp"
+            [IO.File]::WriteAllBytes($tmp, $ms.ToArray())
+            if ((Get-Sha $tmp) -ne $MotoNew) { Remove-Item -LiteralPath $tmp -Force; Warn "moto.mix rebuild gave an unexpected result - left unchanged, please report this" }
+            else {
+                Backup-Once $MotoRel
+                Move-Item -LiteralPath $tmp -Destination $motoPath -Force
+                Ok "bikes keep full detail 4x further away"
+            }
+        }
+    }
+}
+
+# ---------------------------------------------------------------- 7. compatibility flags
+Say ""
+Say "7. Windows compatibility settings"
 $layers = "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
 $exe = Join-Path $Game "SBK2001.exe"
 $val = (Get-ItemProperty -LiteralPath $layers -ErrorAction SilentlyContinue).$exe

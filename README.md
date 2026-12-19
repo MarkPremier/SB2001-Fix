@@ -1,7 +1,7 @@
 # Superbike 2001 Fix for Windows 10 / 11
 
 Gets **Superbike World Championship 2001** (EA Sports / Milestone, 2000) running properly on modern Windows PCs.
-It fixes crashes, freezes and broken graphics, and makes the bike shadows sharper.
+It fixes crashes, freezes and broken graphics, makes the bike shadows sharper, and cuts down shadow and bike pop-in.
 
 ## Screenshots
 
@@ -13,7 +13,7 @@ It fixes crashes, freezes and broken graphics, and makes the bike shadows sharpe
 
 ## Install (drag and drop)
 
-1. Download `SB2001-Fix-v1.0.zip` from [Releases](../../releases) and extract it anywhere.
+1. Download `SB2001-Fix-v1.1.zip` from [Releases](../../releases) and extract it anywhere.
 2. **Close the game**, then **drag your Superbike 2001 game folder onto `Install-Fix.bat`**.
    You can also drop `SBK2001.exe` itself on it, or copy the fix folder into the game folder and double-click `Install-Fix.bat`.
 3. Start the game with `SBK2001.exe`.
@@ -36,6 +36,9 @@ You can run the installer as often as you like; it skips anything that is alread
 | Freeze after the intro movies, or when switching windows | The movie wait loop never pumps window messages, so it deadlocks with DXGI; losing focus pauses the game forever | `SBK2001.exe`: wait loop pumps messages; focus loss no longer pauses or minimises the game |
 | Stuck on the loading screen | Miles' Aureal A3D plugins hang if any old `a3dapi.dll` is on the system | `Miles\Mssa3d.m3d`, `Mssa3d2.m3d` moved to the backup folder |
 | Jagged, blocky, flickering bike shadows | The engine draws shadows into a 256 px buffer; that fails under modern drivers, and it falls back to **128×128** | `Shiba.dll`: fallback shadow buffer raised to **1024×1024** |
+| Shadows popping in a short way ahead | Full shadows are only drawn for bikes closer than 400 units; further away they become a plain blob | `Ichima.dll`: full-shadow distance raised to **1600** |
+| Bikes popping to a simpler model close to the camera | The detail table `details.swi` in `Gfx\Bikes\moto.mix` switches bikes to simpler models only a short way from the camera | Every bike detail distance in that table multiplied by **4**, inside your own `moto.mix` |
+| Frame-rate dips | dgVoodoo write-protects video memory to catch writes made without locking, which costs time on every surface lock | `dgVoodoo.conf`: `FastVideoMemoryAccess = true` |
 | Grainy / dithered image, low quality | 16-bit rendering | `dgVoodoo.conf`: 32-bit rendering, no dithering, 16x anisotropic filtering, 8x MSAA |
 | Display mode switching problems | Exclusive full-screen mode | `dgVoodoo.conf`: borderless full screen at desktop resolution, 4:3 image with black bars |
 
@@ -57,6 +60,7 @@ Edit `dgVoodoo.conf` in the game folder, or use `dgVoodooCpl.exe` from the dgVoo
 - **Windowed mode:** set `FullScreenMode = false`.
 - **Stretch to fill a widescreen monitor:** set `ScalingMode = stretched`. The picture will look distorted.
 - **Lower-end graphics card:** set `Antialiasing = 4x` or `off`, and `Filtering = appdriven`.
+- **Broken menus or HUD:** set `FastVideoMemoryAccess = false`.
 
 ## Patch details
 
@@ -69,6 +73,8 @@ All offsets are file offsets.
 | `Mss32.dll` | `0x3E0A6` | `6D 69` ("mi") | `6E 6F` ("no") |
 | `Mixer.dll` | `0x3C31` | `00` | `08` |
 | `Shiba.dll` | `0xBB6C` | `80 00` (128) | `00 04` (1024) |
+| `Ichima.dll` | `0x1B5F8` | `43` (400.0f) | `44` (1600.0f) |
+| `Gfx\Bikes\moto.mix` | `details.swi` entry | `afBikeSw` distances | each distance ×4; entry rewritten as stored data at the end of the archive, table of contents updated |
 
 The exact bytes and SHA-256 checksums are in [`fix/install.ps1`](fix/install.ps1).
 
