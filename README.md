@@ -38,8 +38,9 @@ It also clears read-only flags left on files copied from the CD, and removes the
 - Windows 10 or 11, with a DirectX 11 graphics card.
 - An installed copy of the game. **No game files are included in this repository.**
   The fix patches your own files and checks each one before changing it; any file it doesn't recognise is left alone.
-- The `SBK2001.exe` patch is for the executable with SHA-256 `f43a2e48ea758437de0d25ac6c8fb505cf22f9fbfc51a0072dd3fed3bb124171`.
-  The other fixes still apply if yours differs.
+- **A copy of the game whose `SBK2001.exe` has no SafeDisc copy protection** (274,477 bytes, SHA-256 `f43a2e48ea758437de0d25ac6c8fb505cf22f9fbfc51a0072dd3fed3bb124171`).
+  The `SBK2001.exe` installed from the original CD (344,863 bytes) uses SafeDisc. Windows 10 and 11 block its driver, so that version won't start, and this fix can't change that.
+  With any other `SBK2001.exe`, the installer warns you and skips only the freeze fix; everything else still applies.
 
 ## Changing settings
 

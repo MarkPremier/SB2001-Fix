@@ -265,7 +265,8 @@ Set-Content -LiteralPath $ManifestPath -Value $created
 Say ""
 if ($exeProblem) {
     Warn "SBK2001.exe was not patched. The fix supports the SBK2001.exe that matches"
-    Warn "SHA-256 f43a2e48...bb124171. Movies and Alt+Tab may freeze with another version."
+    Warn "SHA-256 f43a2e48...bb124171 (274,477 bytes, no SafeDisc). Movies and Alt+Tab may freeze"
+    Warn "with another version. The original CD's SafeDisc SBK2001.exe does not run on Windows 10/11."
 }
 Say "Done. Start the game with SBK2001.exe." "Cyan"
 Say "To undo everything, drag the game folder onto Uninstall-Fix.bat." "DarkGray"
